@@ -9,3 +9,11 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
+
+# Terraform generated files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfplan
