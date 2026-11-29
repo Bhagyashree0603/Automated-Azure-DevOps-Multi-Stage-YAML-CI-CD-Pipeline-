@@ -1,0 +1,79 @@
+﻿trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Build
+    displayName: Build Stage
+    jobs:
+      - job: BuildApplication
+        displayName: Build Full Stack Application
+        steps:
+          - checkout: self
+
+          - task: NodeTool@0
+            displayName: Install Node.js
+            inputs:
+              versionSpec: '24.x'
+
+          - script: |
+              cd backend
+              npm install
+              npm test
+            displayName: Install and Test Backend
+
+          - script: |
+              cd frontend
+              npm install
+              npm run build
+            displayName: Build React Frontend
+
+  - stage: Security
+    displayName: Security Scanning Stage
+    dependsOn: Build
+    jobs:
+      - job: TrivyScan
+        displayName: Scan Project with Trivy
+        steps:
+          - checkout: self
+
+          - script: |
+              sudo apt-get update
+              sudo apt-get install -y wget
+              wget -qO- https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+              echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/trivy.list
+              sudo apt-get update
+              sudo apt-get install -y trivy
+              trivy fs --exit-code 0 --severity HIGH,CRITICAL .
+            displayName: Run Trivy Vulnerability Scan
+
+  - stage: DockerBuild
+    displayName: Docker Build Stage
+    dependsOn: Security
+    jobs:
+      - job: BuildDockerImages
+        displayName: Build Docker Images
+        steps:
+          - checkout: self
+
+          - task: Docker@2
+            displayName: Build Backend Docker Image
+            inputs:
+              command: build
+              Dockerfile: backend/Dockerfile
+              repository: blogging-backend
+              tags: |
+                $(Build.BuildId)
+
+          - task: Docker@2
+            displayName: Build Frontend Docker Image
+            inputs:
+              command: build
+              Dockerfile: frontend/Dockerfile
+              repository: blogging-frontend
+              tags: |
+                $(Build.BuildId)
