@@ -1,0 +1,57 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blogging-backend
+  namespace: blogging
+  labels:
+    app: blogging-backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: blogging-backend
+  template:
+    metadata:
+      labels:
+        app: blogging-backend
+    spec:
+      containers:
+        - name: backend
+          image: bloggingplatformacr2026.azurecr.io/blogging-backend:latest
+          ports:
+            - containerPort: 4000
+          env:
+            - name: PORT
+              value: "4000"
+            - name: DB_HOST
+              value: "postgres"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: "blogging_db"
+            - name: DB_USER
+              value: "bloguser"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: blogging-db-secret
+                  key: DB_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
